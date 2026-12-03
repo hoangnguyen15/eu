@@ -115,19 +115,42 @@ dẫn tới bước đó đã được chứng minh ở mục 5.
 ## 6b. Tích hợp backend/webhook (bổ sung theo yêu cầu)
 
 Đã thêm `WebhookService` (`flutter_app/lib/services/webhook_service.dart`):
-mỗi giao dịch mới (sau khi lưu, chống trùng) được POST JSON (cấu trúc mục 4)
-lên một URL backend để tự xác nhận thanh toán.
+mỗi giao dịch mới (sau khi lưu, chống trùng) được POST lên backend
+`.../notify` theo **đúng contract người dùng cung cấp**:
 
-- **Bảo mật:** URL và mật khẩu **không** hard-code, **không** commit vào git;
-  người dùng nhập trong tab Cài đặt, lưu cục bộ (`shared_preferences`).
-- **Cách gửi mật khẩu** cấu hình được: `Authorization: Bearer`, header
-  `X-Api-Key`, hoặc trường `pass` trong body — vì mỗi backend một kiểu.
-- **Chưa kiểm chứng live:** việc gửi thử tới endpoint thật từ môi trường này
-  đã bị chặn (gửi dữ liệu + mật khẩu ra server ngoài cần người dùng cho phép).
-  Đã xác định sơ bộ: endpoint `.../notify` **chỉ nhận POST** (GET→404,
-  OPTIONS→405), PHP 8.3 + Cloudflare. **Cần biết contract** (`/notify` mong đợi
-  field gì, mật khẩu đặt ở đâu) để chốt — hoặc user tự chỉnh server khớp
-  payload mục 4. Nút **"Gửi thử"** trong Settings kiểm chứng trực tiếp trên máy.
+- Header: `Authorization: Bearer <secret>` + `Content-Type: application/json`.
+- Body: `{ id, package, title, text, posted_at(ms), device }` — **backend tự
+  parse trường `text`**; app gửi nội dung thô + metadata.
+- **Bảo mật:** URL và token **không** hard-code, **không** commit vào git;
+  nhập trong Cài đặt, lưu cục bộ (`shared_preferences`).
+
+### Kết quả kiểm chứng live (đã được user cho phép gửi thử)
+
+| Lần gửi | Kết quả |
+|---|---|
+| Các vị trí auth phổ biến (pass/Bearer/X-Api-Key...) | `401 unauthorized` |
+| **Đúng contract** (Bearer token + schema 6 trường) | `401 unauthorized` |
+
+→ Request **tới được server** (PHP 8.3 + Cloudflare, chỉ nhận POST) nhưng tầng
+auth từ chối **ngay cả với contract đúng**. Nguyên nhân nằm **phía server**:
+token chưa được cấu hình/khác, hoặc tầng auth chưa wire xong. Cần user chạy
+lệnh `curl` mẫu **từ máy mình với domain thật** để xác nhận token. Nút **"Gửi
+thử"** trong Settings kiểm chứng lại sau khi server sẵn sàng.
+
+### ⚠️ Phát hiện kiến trúc quan trọng
+
+Schema backend (`package: "com.vcb.mobile"`, `device: "Samsung-A52"`,
+`text` = notification thô) là định dạng điển hình của **app Android dùng
+`NotificationListenerService`** forward notification về server.
+
+- **Android ĐỌC ĐƯỢC notification của app ngân hàng khác** → đây mới là đường
+  **auto-capture thật** mà spec mong muốn. Backend của bạn đang hướng Android.
+- **iOS KHÔNG làm được việc này** (mục 2). Trên iOS, app chỉ fill `text` =
+  SMS/nội dung nhập tay/share; không thể tự bắt push của app ngân hàng.
+
+**Khuyến nghị:** nếu yêu cầu cốt lõi là *tự động bắt mọi biến động số dư*, nền
+tảng đúng là **Android** (notification listener → `/notify`), không phải iOS +
+Shortcuts. iOS chỉ nên coi là nguồn phụ (SMS/thủ công). Xem thêm mục 7.
 
 ## 7. Khuyến nghị bước tiếp theo
 

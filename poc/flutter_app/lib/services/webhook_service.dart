@@ -24,6 +24,7 @@ class WebhookConfig {
   final AuthMode authMode;
   final String bodyFieldName; // dùng khi authMode == bodyField
   final String headerName; // dùng khi authMode == customHeader
+  final String deviceName; // trường "device" trong payload backend
 
   const WebhookConfig({
     this.enabled = false,
@@ -32,6 +33,7 @@ class WebhookConfig {
     this.authMode = AuthMode.bearer,
     this.bodyFieldName = 'pass',
     this.headerName = 'X-Secret',
+    this.deviceName = 'ios-bank-reader',
   });
 
   static Future<WebhookConfig> load() async {
@@ -43,6 +45,7 @@ class WebhookConfig {
       authMode: AuthMode.values[p.getInt('wh_auth') ?? 0],
       bodyFieldName: p.getString('wh_field') ?? 'pass',
       headerName: p.getString('wh_header') ?? 'X-Secret',
+      deviceName: p.getString('wh_device') ?? 'ios-bank-reader',
     );
   }
 
@@ -54,6 +57,7 @@ class WebhookConfig {
     await p.setInt('wh_auth', authMode.index);
     await p.setString('wh_field', bodyFieldName);
     await p.setString('wh_header', headerName);
+    await p.setString('wh_device', deviceName);
   }
 
   WebhookConfig copyWith({
@@ -63,6 +67,7 @@ class WebhookConfig {
     AuthMode? authMode,
     String? bodyFieldName,
     String? headerName,
+    String? deviceName,
   }) =>
       WebhookConfig(
         enabled: enabled ?? this.enabled,
@@ -71,6 +76,7 @@ class WebhookConfig {
         authMode: authMode ?? this.authMode,
         bodyFieldName: bodyFieldName ?? this.bodyFieldName,
         headerName: headerName ?? this.headerName,
+        deviceName: deviceName ?? this.deviceName,
       );
 }
 
@@ -82,11 +88,28 @@ class WebhookResult {
 }
 
 class WebhookService {
+  /// Map giao dịch -> payload backend yêu cầu:
+  /// { id, package, title, text, posted_at(ms), device }.
+  /// Backend tự parse trường `text`; app gửi nội dung thô + metadata.
+  static Map<String, dynamic> buildPayload(WebhookConfig cfg, Transaction t) {
+    final when = t.transactionTime ?? t.createdAt;
+    return {
+      'id': t.dedupeKey, // khóa idempotent, cũng để backend chống trùng
+      'package': t.bankName != null
+          ? 'ios.bankreader.${t.bankName!.toLowerCase().replaceAll(' ', '')}'
+          : 'ios.bankreader',
+      'title': t.bankName ?? 'Thông báo biến động số dư',
+      'text': t.rawMessage,
+      'posted_at': when.millisecondsSinceEpoch,
+      'device': cfg.deviceName,
+    };
+  }
+
   /// Dựng (headers, body) theo cấu hình — tách riêng để test được.
   static (Map<String, String>, String) buildRequest(
       WebhookConfig cfg, Transaction t) {
     final headers = <String, String>{'Content-Type': 'application/json'};
-    final payload = t.toJson();
+    final payload = buildPayload(cfg, t);
     switch (cfg.authMode) {
       case AuthMode.bearer:
         headers['Authorization'] = 'Bearer ${cfg.secret}';

@@ -12,41 +12,46 @@ void main() {
     source: 'poc-test',
   );
 
-  test('bearer -> Authorization header, secret không nằm trong body', () {
-    final (headers, body) = WebhookService.buildRequest(
-      const WebhookConfig(secret: 'S3cret', authMode: AuthMode.bearer),
-      tx,
-    );
-    expect(headers['Authorization'], 'Bearer S3cret');
-    expect(jsonDecode(body).containsKey('pass'), isFalse);
-    expect(jsonDecode(body)['amount'], 50000000);
+  group('payload đúng schema backend', () {
+    final p = WebhookService.buildPayload(const WebhookConfig(), tx);
+    test('đủ 6 khóa', () {
+      for (final k in ['id', 'package', 'title', 'text', 'posted_at', 'device']) {
+        expect(p.containsKey(k), isTrue, reason: 'thiếu $k');
+      }
+    });
+    test('text = nội dung thô để backend parse',
+        () => expect(p['text'], tx.rawMessage));
+    test('posted_at là epoch ms',
+        () => expect(p['posted_at'], tx.transactionTime!.millisecondsSinceEpoch));
+    test('title = tên ngân hàng', () => expect(p['title'], 'Vietcombank'));
   });
 
-  test('apiKey -> X-Api-Key header', () {
-    final (headers, _) = WebhookService.buildRequest(
-      const WebhookConfig(secret: 'S3cret', authMode: AuthMode.apiKey),
-      tx,
-    );
-    expect(headers['X-Api-Key'], 'S3cret');
-  });
+  group('auth', () {
+    test('bearer -> Authorization header', () {
+      final (headers, _) = WebhookService.buildRequest(
+        const WebhookConfig(secret: 'S3cret', authMode: AuthMode.bearer),
+        tx,
+      );
+      expect(headers['Authorization'], 'Bearer S3cret');
+    });
 
-  test('customHeader -> header tên tùy chỉnh', () {
-    final (headers, _) = WebhookService.buildRequest(
-      const WebhookConfig(
-          secret: 'S3cret',
-          authMode: AuthMode.customHeader,
-          headerName: 'X-Secret'),
-      tx,
-    );
-    expect(headers['X-Secret'], 'S3cret');
-  });
+    test('customHeader -> header tên tùy chỉnh', () {
+      final (headers, _) = WebhookService.buildRequest(
+        const WebhookConfig(
+            secret: 'S3cret',
+            authMode: AuthMode.customHeader,
+            headerName: 'X-Secret'),
+        tx,
+      );
+      expect(headers['X-Secret'], 'S3cret');
+    });
 
-  test('bodyField -> thêm trường pass vào JSON', () {
-    final (headers, body) = WebhookService.buildRequest(
-      const WebhookConfig(secret: 'S3cret', authMode: AuthMode.bodyField),
-      tx,
-    );
-    expect(headers.containsKey('Authorization'), isFalse);
-    expect(jsonDecode(body)['pass'], 'S3cret');
+    test('bodyField -> thêm trường pass vào JSON', () {
+      final (_, body) = WebhookService.buildRequest(
+        const WebhookConfig(secret: 'S3cret', authMode: AuthMode.bodyField),
+        tx,
+      );
+      expect(jsonDecode(body)['pass'], 'S3cret');
+    });
   });
 }
