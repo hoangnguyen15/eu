@@ -112,6 +112,23 @@ dẫn tới bước đó đã được chứng minh ở mục 5.
 
 ---
 
+## 6b. Tích hợp backend/webhook (bổ sung theo yêu cầu)
+
+Đã thêm `WebhookService` (`flutter_app/lib/services/webhook_service.dart`):
+mỗi giao dịch mới (sau khi lưu, chống trùng) được POST JSON (cấu trúc mục 4)
+lên một URL backend để tự xác nhận thanh toán.
+
+- **Bảo mật:** URL và mật khẩu **không** hard-code, **không** commit vào git;
+  người dùng nhập trong tab Cài đặt, lưu cục bộ (`shared_preferences`).
+- **Cách gửi mật khẩu** cấu hình được: `Authorization: Bearer`, header
+  `X-Api-Key`, hoặc trường `pass` trong body — vì mỗi backend một kiểu.
+- **Chưa kiểm chứng live:** việc gửi thử tới endpoint thật từ môi trường này
+  đã bị chặn (gửi dữ liệu + mật khẩu ra server ngoài cần người dùng cho phép).
+  Đã xác định sơ bộ: endpoint `.../notify` **chỉ nhận POST** (GET→404,
+  OPTIONS→405), PHP 8.3 + Cloudflare. **Cần biết contract** (`/notify` mong đợi
+  field gì, mật khẩu đặt ở đâu) để chốt — hoặc user tự chỉnh server khớp
+  payload mục 4. Nút **"Gửi thử"** trong Settings kiểm chứng trực tiếp trên máy.
+
 ## 7. Khuyến nghị bước tiếp theo
 
 1. **Xác nhận nguồn dữ liệu theo ngân hàng của user**: còn SMS biến động không?

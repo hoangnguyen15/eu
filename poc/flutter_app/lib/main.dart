@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'services/database.dart';
 import 'services/intake_service.dart';
 import 'services/tts_service.dart';
+import 'services/webhook_service.dart';
 import 'ui/dashboard_screen.dart';
 import 'ui/history_screen.dart';
 import 'ui/settings_screen.dart';
@@ -30,6 +31,11 @@ Future<void> handleIncoming(Transaction t, {BuildContext? context}) async {
   txRevision.value++;
   if (inserted && tts.autoRead) {
     await tts.speakTransaction(t);
+  }
+  // Đẩy lên backend (nếu đã bật trong Cài đặt). Lỗi mạng không chặn luồng.
+  if (inserted) {
+    final cfg = await WebhookConfig.load();
+    if (cfg.enabled) await WebhookService.send(cfg, t);
   }
   if (context != null && context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(

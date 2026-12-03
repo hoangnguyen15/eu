@@ -1,6 +1,8 @@
+import 'package:bank_parser/bank_parser.dart';
 import 'package:flutter/material.dart';
 
 import '../main.dart';
+import '../services/webhook_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -9,6 +11,43 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  WebhookConfig _wh = const WebhookConfig();
+  final _urlCtrl = TextEditingController();
+  final _secretCtrl = TextEditingController();
+  bool _obscure = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WebhookConfig.load().then((c) => setState(() {
+          _wh = c;
+          _urlCtrl.text = c.url;
+          _secretCtrl.text = c.secret;
+        }));
+  }
+
+  Future<void> _saveWh() async {
+    _wh = _wh.copyWith(url: _urlCtrl.text.trim(), secret: _secretCtrl.text);
+    await _wh.save();
+  }
+
+  Future<void> _testWh() async {
+    await _saveWh();
+    final sample = BankParser().parse(
+      'Vietcombank +1,000VND 00:00 03/12/2026 So du 1,000VND ND: POC test',
+      source: 'poc-test',
+    );
+    final r =
+        await WebhookService.send(_wh.copyWith(enabled: true), sample);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(r.ok
+          ? '✅ Gửi OK (HTTP ${r.status})'
+          : '❌ Lỗi (HTTP ${r.status ?? '-'}): ${r.body}'),
+      duration: const Duration(seconds: 6),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
@@ -72,6 +111,66 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'URL scheme: banktx://add?text=<nội dung>&source=shortcuts\n'
               'Xem hướng dẫn tạo Shortcut trong tài liệu dự án.'),
           isThreeLine: true,
+        ),
+        const _SectionHeader('Đẩy lên backend (webhook)'),
+        SwitchListTile(
+          title: const Text('Bật đẩy giao dịch lên server'),
+          value: _wh.enabled,
+          onChanged: (v) {
+            setState(() => _wh = _wh.copyWith(enabled: v));
+            _saveWh();
+          },
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _urlCtrl,
+            decoration: const InputDecoration(
+                labelText: 'URL', hintText: 'https://.../notify'),
+            onChanged: (_) => _saveWh(),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: TextField(
+            controller: _secretCtrl,
+            obscureText: _obscure,
+            decoration: InputDecoration(
+              labelText: 'Mật khẩu / secret',
+              suffixIcon: IconButton(
+                icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ),
+            onChanged: (_) => _saveWh(),
+          ),
+        ),
+        ListTile(
+          title: const Text('Cách gửi mật khẩu'),
+          trailing: DropdownButton<AuthMode>(
+            value: _wh.authMode,
+            items: const [
+              DropdownMenuItem(
+                  value: AuthMode.bearer, child: Text('Authorization: Bearer')),
+              DropdownMenuItem(
+                  value: AuthMode.apiKey, child: Text('Header X-Api-Key')),
+              DropdownMenuItem(
+                  value: AuthMode.bodyField, child: Text('Trường "pass" trong body')),
+            ],
+            onChanged: (v) {
+              if (v == null) return;
+              setState(() => _wh = _wh.copyWith(authMode: v));
+              _saveWh();
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton.icon(
+            onPressed: _testWh,
+            icon: const Icon(Icons.wifi_tethering),
+            label: const Text('Gửi thử (giao dịch mẫu)'),
+          ),
         ),
       ],
     );

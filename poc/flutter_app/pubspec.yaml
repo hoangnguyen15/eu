@@ -15,6 +15,7 @@ dependencies:
   bank_parser:
     path: ../parser
 
+  http: ^1.2.2             # POST giao dịch lên webhook backend
   sqflite: ^2.3.3          # SQLite local
   path: ^1.9.0
   flutter_tts: ^4.0.2      # TTS (iOS dùng AVSpeechSynthesizer bên dưới)

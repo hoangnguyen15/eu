@@ -17,7 +17,7 @@ poc/
 │  ├─ bin/deeplink_demo.dart  # giải mã banktx:// như app làm
 │  └─ test/              # 40 unit test (VCB/TCB/MB/ACB/BIDV + ca lỗi)
 ├─ flutter_app/          # App Flutter (build trên macOS/Xcode)
-│  └─ lib/               # main, services (db/tts/intake), ui (4 tab)
+│  └─ lib/               # main, services (db/tts/intake/webhook), ui (4 tab)
 ├─ ios_integration/      # Info.plist snippet, AppDelegate, App Intent mẫu
 └─ shortcuts/            # Recipe dựng Shortcut + 3 phương án nhập liệu
 ```
