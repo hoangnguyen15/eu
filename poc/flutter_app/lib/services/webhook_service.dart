@@ -11,10 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Người dùng nhập ở màn hình Cài đặt; lưu cục bộ bằng shared_preferences.
 ///
 /// Cách đặt mật khẩu có thể cấu hình vì mỗi backend một kiểu:
-///   - bearer   : header `Authorization: Bearer <secret>`
-///   - apiKey   : header `X-Api-Key: <secret>`
-///   - bodyField: thêm trường `pass` vào JSON body
-enum AuthMode { bearer, apiKey, bodyField }
+///   - bearer      : header `Authorization: Bearer <secret>`
+///   - apiKey       : header `X-Api-Key: <secret>`
+///   - bodyField    : thêm trường (vd `pass`) vào JSON body
+///   - customHeader : header tên tùy chỉnh (vd `X-Secret`) = <secret>
+enum AuthMode { bearer, apiKey, bodyField, customHeader }
 
 class WebhookConfig {
   final bool enabled;
@@ -22,6 +23,7 @@ class WebhookConfig {
   final String secret;
   final AuthMode authMode;
   final String bodyFieldName; // dùng khi authMode == bodyField
+  final String headerName; // dùng khi authMode == customHeader
 
   const WebhookConfig({
     this.enabled = false,
@@ -29,6 +31,7 @@ class WebhookConfig {
     this.secret = '',
     this.authMode = AuthMode.bearer,
     this.bodyFieldName = 'pass',
+    this.headerName = 'X-Secret',
   });
 
   static Future<WebhookConfig> load() async {
@@ -39,6 +42,7 @@ class WebhookConfig {
       secret: p.getString('wh_secret') ?? '',
       authMode: AuthMode.values[p.getInt('wh_auth') ?? 0],
       bodyFieldName: p.getString('wh_field') ?? 'pass',
+      headerName: p.getString('wh_header') ?? 'X-Secret',
     );
   }
 
@@ -49,6 +53,7 @@ class WebhookConfig {
     await p.setString('wh_secret', secret);
     await p.setInt('wh_auth', authMode.index);
     await p.setString('wh_field', bodyFieldName);
+    await p.setString('wh_header', headerName);
   }
 
   WebhookConfig copyWith({
@@ -57,6 +62,7 @@ class WebhookConfig {
     String? secret,
     AuthMode? authMode,
     String? bodyFieldName,
+    String? headerName,
   }) =>
       WebhookConfig(
         enabled: enabled ?? this.enabled,
@@ -64,6 +70,7 @@ class WebhookConfig {
         secret: secret ?? this.secret,
         authMode: authMode ?? this.authMode,
         bodyFieldName: bodyFieldName ?? this.bodyFieldName,
+        headerName: headerName ?? this.headerName,
       );
 }
 
@@ -89,6 +96,9 @@ class WebhookService {
         break;
       case AuthMode.bodyField:
         payload[cfg.bodyFieldName] = cfg.secret;
+        break;
+      case AuthMode.customHeader:
+        headers[cfg.headerName] = cfg.secret;
         break;
     }
     return (headers, jsonEncode(payload));

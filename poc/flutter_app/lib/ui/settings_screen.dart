@@ -14,6 +14,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   WebhookConfig _wh = const WebhookConfig();
   final _urlCtrl = TextEditingController();
   final _secretCtrl = TextEditingController();
+  final _headerCtrl = TextEditingController();
   bool _obscure = true;
 
   @override
@@ -23,11 +24,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _wh = c;
           _urlCtrl.text = c.url;
           _secretCtrl.text = c.secret;
+          _headerCtrl.text = c.headerName;
         }));
   }
 
   Future<void> _saveWh() async {
-    _wh = _wh.copyWith(url: _urlCtrl.text.trim(), secret: _secretCtrl.text);
+    _wh = _wh.copyWith(
+      url: _urlCtrl.text.trim(),
+      secret: _secretCtrl.text,
+      headerName: _headerCtrl.text.trim().isEmpty
+          ? 'X-Secret'
+          : _headerCtrl.text.trim(),
+    );
     await _wh.save();
   }
 
@@ -156,6 +164,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: AuthMode.apiKey, child: Text('Header X-Api-Key')),
               DropdownMenuItem(
                   value: AuthMode.bodyField, child: Text('Trường "pass" trong body')),
+              DropdownMenuItem(
+                  value: AuthMode.customHeader, child: Text('Header tùy chỉnh')),
             ],
             onChanged: (v) {
               if (v == null) return;
@@ -164,6 +174,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
             },
           ),
         ),
+        if (_wh.authMode == AuthMode.customHeader)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              controller: _headerCtrl,
+              decoration: const InputDecoration(
+                  labelText: 'Tên header', hintText: 'vd: X-Secret'),
+              onChanged: (_) => _saveWh(),
+            ),
+          ),
+        if (_wh.authMode == AuthMode.bodyField)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text('Trường body: "${_wh.bodyFieldName}"',
+                style: Theme.of(context).textTheme.bodySmall),
+          ),
         Padding(
           padding: const EdgeInsets.all(16),
           child: FilledButton.icon(

@@ -30,6 +30,17 @@ void main() {
     expect(headers['X-Api-Key'], 'S3cret');
   });
 
+  test('customHeader -> header tên tùy chỉnh', () {
+    final (headers, _) = WebhookService.buildRequest(
+      const WebhookConfig(
+          secret: 'S3cret',
+          authMode: AuthMode.customHeader,
+          headerName: 'X-Secret'),
+      tx,
+    );
+    expect(headers['X-Secret'], 'S3cret');
+  });
+
   test('bodyField -> thêm trường pass vào JSON', () {
     final (headers, body) = WebhookService.buildRequest(
       const WebhookConfig(secret: 'S3cret', authMode: AuthMode.bodyField),
