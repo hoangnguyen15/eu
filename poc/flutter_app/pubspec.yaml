@@ -1,0 +1,31 @@
+name: bank_notification_reader
+description: Bank Notification Reader — POC (Flutter + Apple Shortcuts).
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Lõi parser dùng chung, ĐÃ có unit test (../parser).
+  bank_parser:
+    path: ../parser
+
+  sqflite: ^2.3.3          # SQLite local
+  path: ^1.9.0
+  flutter_tts: ^4.0.2      # TTS (iOS dùng AVSpeechSynthesizer bên dưới)
+  app_links: ^6.3.2        # Nhận URL scheme / universal link từ Shortcuts
+  intl: ^0.19.0
+  shared_preferences: ^2.2.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

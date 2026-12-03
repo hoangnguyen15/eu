@@ -1,0 +1,27 @@
+<!--
+  Chèn đoạn này vào ios/Runner/Info.plist (bên trong <dict> gốc).
+  Khai báo URL scheme "banktx" để Apple Shortcuts mở app và truyền dữ liệu.
+  Plugin app_links sẽ tự bắt URL khi dùng FlutterAppDelegate chuẩn.
+-->
+<key>CFBundleURLTypes</key>
+<array>
+    <dict>
+        <key>CFBundleTypeRole</key>
+        <string>Editor</string>
+        <key>CFBundleURLName</key>
+        <string>com.example.bankreader.banktx</string>
+        <key>CFBundleURLSchemes</key>
+        <array>
+            <string>banktx</string>
+        </array>
+    </dict>
+</array>
+
+<!--
+  TTS: AVSpeechSynthesizer KHÔNG cần quyền đặc biệt.
+  Nếu muốn đọc cả khi app ở chế độ im lặng / nền, thêm Background Audio:
+-->
+<key>UIBackgroundModes</key>
+<array>
+    <string>audio</string>
+</array>
