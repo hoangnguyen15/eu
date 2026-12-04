@@ -12,6 +12,7 @@ Ngày: 2026-12-03 · Nhánh: `claude/bank-notification-poc-o8ld22`
 | Có nguồn dữ liệu iOS **cho phép** tự động hóa không? | **CÓ — qua SMS/Email biến động số dư** (trigger *Message*/*Email*). |
 | Chuyển dữ liệu Shortcuts → Flutter? | **CÓ**, qua URL scheme `banktx://` (đã kiểm chứng phần giải mã dữ liệu). |
 | Parse → chuẩn hóa → đọc thành tiếng? | **CÓ**, logic đã chạy & test thật (40/40 test pass). |
+| Gửi giao dịch lên backend `/notify`? | **CÓ**, test live `200 {"ok":true,"parsed":true}` (mục 6b). |
 
 **Mức độ khả thi tổng thể:** Khả thi **có điều kiện**. Dự án chạy được với mô
 hình *nguồn SMS/Email tự động + fallback thủ công*, **không** chạy được với kỳ
@@ -124,18 +125,22 @@ mỗi giao dịch mới (sau khi lưu, chống trùng) được POST lên backen
 - **Bảo mật:** URL và token **không** hard-code, **không** commit vào git;
   nhập trong Cài đặt, lưu cục bộ (`shared_preferences`).
 
-### Kết quả kiểm chứng live (đã được user cho phép gửi thử)
+### Kết quả kiểm chứng live — ĐÃ THÔNG (đã được user cho phép gửi thử)
 
-| Lần gửi | Kết quả |
+Token đúng là `Bearer <token>` (có dấu `!` ở cuối — ban đầu thiếu ký tự này
+nên 401). **Token KHÔNG được lưu trong repo.** Kết quả test thật:
+
+| Request | Phản hồi |
 |---|---|
-| Các vị trí auth phổ biến (pass/Bearer/X-Api-Key...) | `401 unauthorized` |
-| **Đúng contract** (Bearer token + schema 6 trường) | `401 unauthorized` |
+| `GET /health` | `200 {"ok":true}` |
+| `POST /notify` giao dịch mới | `200 {"ok":true,"parsed":true,"duplicate":false}` ✅ |
+| `POST /notify` gửi lại cùng `id` | `200 {"ok":true,"duplicate":true}` ✅ chống trùng |
+| `POST /notify` text không có tiền | `200 {"ok":true,"parsed":false}` (vào bảng unparsed) |
 
-→ Request **tới được server** (PHP 8.3 + Cloudflare, chỉ nhận POST) nhưng tầng
-auth từ chối **ngay cả với contract đúng**. Nguyên nhân nằm **phía server**:
-token chưa được cấu hình/khác, hoặc tầng auth chưa wire xong. Cần user chạy
-lệnh `curl` mẫu **từ máy mình với domain thật** để xác nhận token. Nút **"Gửi
-thử"** trong Settings kiểm chứng lại sau khi server sẵn sàng.
+→ **Đường dữ liệu tới backend đã chứng minh end-to-end.** Backend tự parse
+trường `text` và chống trùng theo `id` (hoặc nội dung nếu bỏ `id`). Phần còn
+lại để đóng nghiệm thu là **iOS Shortcut đưa được nội dung thông báo vào
+`text`** — xem `shortcuts/README.md` Kiểu A.
 
 ### ⚠️ Phát hiện kiến trúc quan trọng
 
